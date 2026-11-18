@@ -1,52 +1,112 @@
 import { request, response, Router } from "express";
-import db from "../utils/db.js";
-import{body, validationResult} from "express-validator";
+import db from "../db.js";
+import { body, validationResult } from "express-validator";
 import bcrypt from "bcrypt";
 import dotenv from "dotenv";
 dotenv.config();
 
-const router= Router();
+const router = Router();
 
 // ======Register============
 
-router.post("/register",[
+router.post(
+  "/signup",
+  [
     body("email").isEmail().withMessage("Valid email is required"),
-    body("password").notEmpty().withMessage("Password is required"),
-  
-] ,
-async(request, response,next)=>{
-    try{
-        const{ name, email, password }= request.body;
+    body("password")
+      .isLength({ min: 6 })
+      .withMessage("Password muct be of 6 character"),
+  ],
+  async (req, res, next) => {
+    try {
+      const errors = validationResult(req);
 
-        response.status(200).json({
-            message:"RESGISTRED SUCESSFULLY",
+      if (!errors.isEmpty()) {
+        res.status(400).json({ errors: errors.array() });
+      }
+
+      const { name, email, password } = req.body;
+
+      const checksql = `SELECT * FROM users where email=?`;
+
+      const [user] = await db.query(checksql, [email]);
+
+      if (user.length > 0) {
+        res.status(400).json({
+          message: "this email already exist",
         });
+        return next(err);
+      }
+      const hasedpassbrcypt = await bcrypt.hash(password, 10);
+
+      const insertsql = `INSERT INTO users(name,email, password_hash) VALUES(?,?,?)`;
+
+      const [result] = await db.query(insertsql, [name, email, hasedpassbrcypt]);
+
+      res.status(200).json({
+        message: "RESGISTRED SUCESSFULLY",
+      });
+    } catch (err) {
+      next(err);
     }
-    catch(err){
-        next(err);
-    }
-});
+  },
+);
 
 // ===========login==============
 
-router.post("/login", async(request,response,next)=>{
-    try{
-        const{email, password}=request.body;
+router.post(
+  "/login",
+  [
+    body("email").isEmail().withMessage("Email is required"),
+    body("password").notEmpty().withMessage("Password much be of 6 characters"),
+  ],
+  async (req, res, next) => {
+    try {
+      const errors = validationResult(req);
 
-    }
-    catch(err){
-        next(err);
+      if (!errors.isEmpty()) {
+        const error = new Error("validation failed");
+        error.statusCode = 400;
+        error.errors = errors.array();
+        return next(error);
+      }
 
+      const { email, password } = req.body;
+
+      const checksql = `SELECT * FROM users WHERE email=?`;
+
+      const [user] = await db.query(checksql, [email]);
+
+      if (user.length == 0) {
+        const error = new Error("Credentails are incorrect");
+        error.statusCode = 409;
+        return next(error);
+      }
+      const ismatch = await bcrypt.compare(password, user[0].password_hash); //
+
+      if (ismatch == false) {
+        const error = new Error("Invalid Credentials");
+        error.statusCode = 401;
+        return next(error);
+      } 
+
+
+        res.status(200).json({
+          message: "Login Sucessful",
+        });
+    } catch (err) {
+      next(err);
     }
-})
+  },
+);
 
 // ============logout===================
 
-router.post("/logout", (request,response)=>{
-    response.json({
-        success:true,
-        message:"Logout Sucessful ",
-    });
+router.post("/logout", (req, res) => {
+  res.json({
+    success: true,
+    message: "Logout Sucessful ",
+  });
 });
 
 export default router;

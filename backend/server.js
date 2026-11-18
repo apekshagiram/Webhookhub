@@ -1,9 +1,10 @@
 import express from "express"
 import morgan from "morgan";
-import dotenv from "dotenv";
-dotenv.config();
+// import dotenv from "dotenv";
+// dotenv.config();
 //console.log("PORT:", process.env.PORT);
-import db from "./db.js"
+
+import authRouter from "./routes/auth.js";
 
 const app=express();
 
@@ -11,12 +12,21 @@ app.use(express.json());
 app.use(morgan("tiny"));
 app.use(express.urlencoded({ extended: true }));
 
+app.use("/auth",authRouter);
+
 app.get("/health",(req, res)=>{
     res.status(200).json({
         message:"WebhookHub backend is working!"
     });
 });
 
+app.use((err,req,res,next)=>{
+    console.log(err);
+    
+    res.status(err.status|| 500).json({
+        message:err.message||"Internal Server Error",
+    });
+});
 
 app.listen(3000 ,()=>{
     console.log("Sever running on http://localhost:3000");
