@@ -5,6 +5,8 @@ import bcrypt from "bcrypt";
 import dotenv from "dotenv";
 dotenv.config();
 
+import jwt from "jsonwebtoken";
+
 const router = Router();
 
 // ======Register============
@@ -84,6 +86,12 @@ router.post(
       }
       const ismatch = await bcrypt.compare(password, user[0].password_hash); //
 
+      const token = jwt.sign(
+    { id: user[0].id },
+    process.env.JWT_SECRET_KEY,
+    { expiresIn: "1d" }
+);
+
       if (ismatch == false) {
         const error = new Error("Invalid Credentials");
         error.statusCode = 401;
@@ -93,6 +101,7 @@ router.post(
 
         res.status(200).json({
           message: "Login Sucessful",
+          token:token
         });
     } catch (err) {
       next(err);
@@ -107,6 +116,26 @@ router.post("/logout", (req, res) => {
     success: true,
     message: "Logout Sucessful ",
   });
+});
+
+
+router.get("/users", async (req, res, next) => {
+    try {
+        const sql = `
+            SELECT id, name, email, created_at
+            FROM users
+        `;
+
+        const [users] = await db.query(sql);
+
+        res.status(200).json({
+            message: "Users fetched successfully",
+            users: users
+        });
+
+    } catch (err) {
+        next(err);
+    }
 });
 
 export default router;
