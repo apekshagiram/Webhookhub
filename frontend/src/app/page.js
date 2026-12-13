@@ -1,0 +1,236 @@
+"use client";
+import API_URL from "@/lib/api";
+import { useState, useEffect } from "react";
+
+export default function Home() {
+  const [message, setMessage] = useState("Not connected yet");
+  const [endpoints, setEndpoints] = useState([]);
+  const [newWebhook, setNewWebhook] = useState("");
+  const [requests, setRequests] = useState([]);
+  const [selectedRequest, setSelectedRequest] = useState(null);
+
+  const checkConnection = async () => {
+    try {
+      const response = await fetch("http://localhost:3000/health");
+
+      const data = await response.text();
+
+      setMessage(data);
+    } catch (error) {
+      setMessage("Backend connection failed");
+    }
+  };
+
+  //it will automatically fetch the user's endpoints of webhook
+  const fetchEndpoints = async () => {
+    try {
+      const token = localStorage.getItem("token");
+
+      const response = await fetch(`${API_URL}/webhook/user`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json();
+      console.log("API Response:", data);
+
+      // console.log("API Response:", data);
+      // console.log("Is Array:", Array.isArray(data));
+
+      console.log("My Webhook Endpoints:", data);
+
+      setEndpoints(data.webhooks);
+    } catch (error) {
+      console.log("Error fetching endpoints:", error);
+    }
+  };
+  useEffect(() => {
+    fetchEndpoints();
+  }, []);
+
+  const createWebhook = async () => {
+    try {
+      const token = localStorage.getItem("token");
+
+      const response = await fetch(`${API_URL}/webhook/create`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json();
+
+      // console.log("Created Webhook:", data);
+      setNewWebhook(data.webhook_url);
+      await fetchEndpoints();
+    } catch (error) {
+      console.log("Error creating webhook:", error);
+    }
+  };
+
+  const fetchRequests = async (endpointId) => {
+    try {
+      console.log("Selected Endpoint ID:", endpointId);
+
+      const token = localStorage.getItem("token");
+
+      const response = await fetch(
+        `${API_URL}/webhook/requests/${endpointId}`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      console.log("Response Status:", response.status);
+
+      console.log("Selected Endpoint ID:", endpointId);
+
+      const data = await response.json();
+
+      console.log("Request History Data:", data);
+
+      console.log("Fetched endpoints:", data.webhooks);
+
+      setRequests(data.requests);
+    } catch (error) {
+      console.log("Error fetching requests:", error);
+    }
+  };
+  //feteches req ID,httpmethod,header,body,timestamp
+  const fetchRequestDetails = async (requestId) => {
+    try {
+      const token = localStorage.getItem("token");
+
+      const response = await fetch(`${API_URL}/webhook/request/${requestId}`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json();
+
+      console.log("Individual Request Details:", data);
+
+      setSelectedRequest(data.request);
+    } catch (error) {
+      console.log("Error fetching request details:", error);
+    }
+  };
+
+  return (
+    <main className="min-h-screen bg-gray-100 p-8">
+      <h1 className="text-3xl font-bold text-gray-900">WebhookHub</h1>
+
+      <p className="mt-2 text-gray-600">
+        Manage your webhook endpoints and monitor incoming requests.
+      </p>
+
+      <div className="mt-8 grid gap-6 md:grid-cols-2">
+        <div className="rounded-lg bg-white p-6 shadow">
+          <h2 className="text-xl font-semibold text-gray-800">
+            Webhook Endpoints
+          </h2>
+          {endpoints.map((endpoint) => (
+            <div
+              key={endpoint.id}
+              className="mt-4 rounded border text-black p-4"
+            >
+              <p>Endpoint ID: {endpoint.id}</p>
+
+              <p>Endpoint Key: {endpoint.endpoint_key}</p>
+
+              <button
+                onClick={() => fetchRequests(endpoint.id)}
+                className="mt-3 rounded bg-gray-700 px-4 py-2 text-white"
+              >
+                View Requests
+              </button>
+            </div>
+          ))}
+
+          <button
+            onClick={createWebhook}
+            className="mt-4 rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
+          >
+            Create Webhook
+          </button>
+
+          {newWebhook && (
+            <div className="mt-4 rounded border bg-gray-50 p-3">
+              <p className="font-semibold text-black">New Webhook URL:</p>
+              <p className="break-all text-blue-600">{newWebhook}</p>
+            </div>
+          )}
+
+          <p className="mt-2 text-gray-500">
+            Create and manage your webhook URLs.
+          </p>
+        </div>
+
+        <div className="rounded-lg bg-white p-6 shadow">
+          <h2 className="text-xl font-semibold text-gray-800">
+            Request History
+          </h2>
+
+          {requests.map((request) => (
+            <div
+              key={request.id}
+              className="mt-4 rounded border p-4 text-black"
+            >
+              <p>Request ID: {request.id}</p>
+              <p>Endpoint ID: {request.endpoint_id}</p>
+              <p>Method: {request.method}</p>
+              <p>Received At: {request.received_at}</p>
+
+              <button
+                onClick={() => fetchRequestDetails(request.id)}
+                className="mt-3 rounded bg-blue-600 px-4 py-2 text-white"
+              >
+                View Details
+              </button>
+            </div>
+          ))}
+
+          {selectedRequest && (
+  <div className="mt-4 rounded-lg border bg-gray-50 p-4 text-black">
+    <h3 className="text-lg font-semibold">
+      Request Details
+    </h3>
+
+    <p>Request ID: {selectedRequest.id}</p>
+    <p>Method: {selectedRequest.method}</p>
+    <p>Endpoint ID: {selectedRequest.endpoint_id}</p>
+    <p>Received At: {selectedRequest.received_at}</p>
+
+    <h4 className="mt-3 font-semibold">Headers:</h4>
+    <pre>{JSON.stringify(selectedRequest.headers, null, 2)}</pre>
+
+    <h4 className="mt-3 font-semibold">Body:</h4>
+    <pre>{JSON.stringify(selectedRequest.body, null, 2)}</pre>
+  </div>
+)}
+
+          <p className="mt-2 text-gray-500">View incoming webhook requests.</p>
+        </div>
+
+        <div className="mt-8">
+          <button
+            onClick={checkConnection}
+            className="rounded bg-blue-600 px-5 py-2 text-white"
+          >
+            Test Backend Connection
+          </button>
+
+          <p className="mt-3 text-gray-700">Backend Status: {message}</p>
+        </div>
+      </div>
+    </main>
+  );
+}

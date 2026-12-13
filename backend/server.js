@@ -6,8 +6,10 @@ import morgan from "morgan";
 
 import authRouter from "./routes/auth.js";
 import webhookRoutes from "./routes/webhookRoutes.js";
+import cors from "cors";
 
 const app=express();
+app.use(cors());
 
 app.use(express.json());
 app.use(morgan("tiny"));
@@ -15,6 +17,7 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use("/auth",authRouter);
 app.use("/webhook",webhookRoutes);
+
 
 app.get("/health",(req, res)=>{
     res.status(200).json({
