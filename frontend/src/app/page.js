@@ -8,6 +8,7 @@ export default function Home() {
   const [newWebhook, setNewWebhook] = useState("");
   const [requests, setRequests] = useState([]);
   const [selectedRequest, setSelectedRequest] = useState(null);
+  const [steps, setSteps] = useState([]);
 
   const checkConnection = async () => {
     try {
@@ -42,6 +43,7 @@ export default function Home() {
       console.log("My Webhook Endpoints:", data);
 
       setEndpoints(data.webhooks);
+      console.log("Endpoints State:", data.webhooks);
     } catch (error) {
       console.log("Error fetching endpoints:", error);
     }
@@ -124,6 +126,30 @@ export default function Home() {
     }
   };
 
+  const fetchSteps = async (requestId) => {
+    try {
+      const token = localStorage.getItem("token");
+
+      const response = await fetch(
+        `${API_URL}/webhook/request/${requestId}/steps`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      const data = await response.json();
+
+      console.log("Processing Steps:", data);
+
+      setSteps(data.steps);
+    } catch (error) {
+      console.log("Error fetching processing steps:", error);
+    }
+  };
+
   return (
     <main className="min-h-screen bg-gray-100 p-8">
       <h1 className="text-3xl font-bold text-gray-900">WebhookHub</h1>
@@ -195,27 +221,50 @@ export default function Home() {
               >
                 View Details
               </button>
+
+              <button
+                onClick={() => fetchSteps(request.id)}
+                className="mt-3 ml-2 rounded bg-green-600 px-4 py-2 text-white"
+              >
+                View Timeline
+              </button>
             </div>
           ))}
 
-          {selectedRequest && (
-  <div className="mt-4 rounded-lg border bg-gray-50 p-4 text-black">
+          {steps.length > 0 && (
+  <div className="mt-4 rounded-lg border bg-white p-4 text-black">
     <h3 className="text-lg font-semibold">
-      Request Details
+      Processing Timeline
     </h3>
 
-    <p>Request ID: {selectedRequest.id}</p>
-    <p>Method: {selectedRequest.method}</p>
-    <p>Endpoint ID: {selectedRequest.endpoint_id}</p>
-    <p>Received At: {selectedRequest.received_at}</p>
-
-    <h4 className="mt-3 font-semibold">Headers:</h4>
-    <pre>{JSON.stringify(selectedRequest.headers, null, 2)}</pre>
-
-    <h4 className="mt-3 font-semibold">Body:</h4>
-    <pre>{JSON.stringify(selectedRequest.body, null, 2)}</pre>
+    {steps.map((step) => (
+      <div key={step.id} className="mt-3 border-b pb-3">
+        <p className="font-semibold">{step.step_name}</p>
+        <p>Status: {step.status}</p>
+        <p className="text-sm text-gray-500">
+          {step.created_at}
+        </p>
+      </div>
+    ))}
   </div>
 )}
+
+          {selectedRequest && (
+            <div className="mt-4 rounded-lg border bg-gray-50 p-4 text-black">
+              <h3 className="text-lg font-semibold">Request Details</h3>
+
+              <p>Request ID: {selectedRequest.id}</p>
+              <p>Method: {selectedRequest.method}</p>
+              <p>Endpoint ID: {selectedRequest.endpoint_id}</p>
+              <p>Received At: {selectedRequest.received_at}</p>
+
+              <h4 className="mt-3 font-semibold">Headers:</h4>
+              <pre>{JSON.stringify(selectedRequest.headers, null, 2)}</pre>
+
+              <h4 className="mt-3 font-semibold">Body:</h4>
+              <pre>{JSON.stringify(selectedRequest.body, null, 2)}</pre>
+            </div>
+          )}
 
           <p className="mt-2 text-gray-500">View incoming webhook requests.</p>
         </div>

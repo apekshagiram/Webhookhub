@@ -131,6 +131,36 @@ router.get("/request/:request_id", authMiddleware, async (req, res, next) => {
   }
 });
 
+//--------this will now fetch the user's steps from its id
+router.get("/request/:request_id/steps", authMiddleware, async (req, res, next) => {
+    try {
+        const request_id = req.params.request_id;
+        const user_id = req.user.id;
+
+        const sql = `
+            SELECT webhook_request_steps.*
+            FROM webhook_request_steps
+            JOIN webhook_requests
+            ON webhook_request_steps.request_id = webhook_requests.id
+            JOIN webhook_endpoints
+            ON webhook_requests.endpoint_id = webhook_endpoints.id
+            WHERE webhook_requests.id = ?
+            AND webhook_endpoints.user_id = ?
+            ORDER BY webhook_request_steps.created_at ASC
+        `;
+
+        const [steps] = await db.query(sql, [request_id, user_id]);
+
+        res.status(200).json({
+            message: "Processing steps fetched successfully",
+            steps: steps
+        });
+
+    } catch (err) {
+        next(err);
+    }
+});
+
 // ----------delete user's endpoint-------------------
 router.delete(
   "/delete/:endpoint_id",
@@ -203,7 +233,7 @@ router.delete(
 );
 
 //
-router.all("/:endpoint_key", authMiddleware, async (req, res, next) => {
+router.all("/:endpoint_key", async (req, res, next) => {
   try {
     console.log("WEBHOOK CATCH-ALL ROUTE CALLED");
     const endpoint_key = req.params.endpoint_key;
