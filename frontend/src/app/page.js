@@ -1,6 +1,7 @@
 "use client";
 import API_URL from "@/lib/api";
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 export default function Home() {
   const [message, setMessage] = useState("Not connected yet");
@@ -9,6 +10,14 @@ export default function Home() {
   const [requests, setRequests] = useState([]);
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [steps, setSteps] = useState([]);
+  const router = useRouter();
+  const checkLogin = () => {
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      router.push("/login");
+    }
+  };
 
   const checkConnection = async () => {
     try {
@@ -35,6 +44,11 @@ export default function Home() {
       });
 
       const data = await response.json();
+      if (response.status === 401) {
+        localStorage.removeItem("token");
+        router.push("/login");
+        return;
+      }
       console.log("API Response:", data);
 
       // console.log("API Response:", data);
@@ -43,12 +57,28 @@ export default function Home() {
       console.log("My Webhook Endpoints:", data);
 
       setEndpoints(data.webhooks);
+      console.log("Webhooks received:", data.webhooks);
       console.log("Endpoints State:", data.webhooks);
     } catch (error) {
       console.log("Error fetching endpoints:", error);
     }
   };
+  //   useEffect(() => {
+  //     fetchEndpoints();
+  //   }, []);
+
+  //   useEffect(() => {
+  //   checkLogin();
+  // }, []);
+
   useEffect(() => {
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      router.push("/login");
+      return;
+    }
+
     fetchEndpoints();
   }, []);
 
@@ -64,6 +94,7 @@ export default function Home() {
       });
 
       const data = await response.json();
+      console.log("Complete API Response:", data);
 
       // console.log("Created Webhook:", data);
       setNewWebhook(data.webhook_url);
@@ -150,6 +181,40 @@ export default function Home() {
     }
   };
 
+  const replayRequest = async (requestId) => {
+    try {
+      const token = localStorage.getItem("token");
+
+      const response = await fetch(
+        `${API_URL}/webhook/request/${requestId}/replay`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      const data = await response.json();
+
+      console.log("Replay Response:", data);
+
+      alert(data.message);
+
+      // ???  await fetchRequests(requests[0]?.endpoint_id);
+
+      const currentRequest = requests.find(
+        (request) => request.id === requestId,
+      );
+
+      if (currentRequest) {
+        await fetchRequests(currentRequest.endpoint_id);
+      }
+    } catch (error) {
+      console.log("Error replaying request:", error);
+    }
+  };
+
   return (
     <main className="min-h-screen bg-gray-100 p-8">
       <h1 className="text-3xl font-bold text-gray-900">WebhookHub</h1>
@@ -211,6 +276,13 @@ export default function Home() {
               className="mt-4 rounded border p-4 text-black"
             >
               <p>Request ID: {request.id}</p>
+              {request.replayed_from ? (
+                <p className="text-purple-600 font-semibold">
+                  Replayed from Request #{request.replayed_from}
+                </p>
+              ) : (
+                <p className="text-green-600 font-semibold">Original Request</p>
+              )}
               <p>Endpoint ID: {request.endpoint_id}</p>
               <p>Method: {request.method}</p>
               <p>Received At: {request.received_at}</p>
@@ -228,26 +300,29 @@ export default function Home() {
               >
                 View Timeline
               </button>
+
+              <button
+                onClick={() => replayRequest(request.id)}
+                className="mt-3 ml-2 rounded bg-purple-600 px-4 py-2 text-white"
+              >
+                Replay Request
+              </button>
             </div>
           ))}
 
           {steps.length > 0 && (
-  <div className="mt-4 rounded-lg border bg-white p-4 text-black">
-    <h3 className="text-lg font-semibold">
-      Processing Timeline
-    </h3>
+            <div className="mt-4 rounded-lg border bg-white p-4 text-black">
+              <h3 className="text-lg font-semibold">Processing Timeline</h3>
 
-    {steps.map((step) => (
-      <div key={step.id} className="mt-3 border-b pb-3">
-        <p className="font-semibold">{step.step_name}</p>
-        <p>Status: {step.status}</p>
-        <p className="text-sm text-gray-500">
-          {step.created_at}
-        </p>
-      </div>
-    ))}
-  </div>
-)}
+              {steps.map((step) => (
+                <div key={step.id} className="mt-3 border-b pb-3">
+                  <p className="font-semibold">{step.step_name}</p>
+                  <p>Status: {step.status}</p>
+                  <p className="text-sm text-gray-500">{step.created_at}</p>
+                </div>
+              ))}
+            </div>
+          )}
 
           {selectedRequest && (
             <div className="mt-4 rounded-lg border bg-gray-50 p-4 text-black">

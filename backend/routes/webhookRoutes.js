@@ -2,6 +2,7 @@ import { Router } from "express";
 import db from "../db.js";
 import crypto from "crypto";
 import authMiddleware from "../middleware/authMiddleware.js";
+import axios from "axios";
 
 const router = Router();
 
@@ -132,12 +133,15 @@ router.get("/request/:request_id", authMiddleware, async (req, res, next) => {
 });
 
 //--------this will now fetch the user's steps from its id
-router.get("/request/:request_id/steps", authMiddleware, async (req, res, next) => {
+router.get(
+  "/request/:request_id/steps",
+  authMiddleware,
+  async (req, res, next) => {
     try {
-        const request_id = req.params.request_id;
-        const user_id = req.user.id;
+      const request_id = req.params.request_id;
+      const user_id = req.user.id;
 
-        const sql = `
+      const sql = `
             SELECT webhook_request_steps.*
             FROM webhook_request_steps
             JOIN webhook_requests
@@ -149,17 +153,74 @@ router.get("/request/:request_id/steps", authMiddleware, async (req, res, next) 
             ORDER BY webhook_request_steps.created_at ASC
         `;
 
-        const [steps] = await db.query(sql, [request_id, user_id]);
+      const [steps] = await db.query(sql, [request_id, user_id]);
 
-        res.status(200).json({
-            message: "Processing steps fetched successfully",
-            steps: steps
-        });
-
+      res.status(200).json({
+        message: "Processing steps fetched successfully",
+        steps: steps,
+      });
     } catch (err) {
-        next(err);
+      next(err);
     }
-});
+  },
+);
+
+router.post(
+  "/request/:request_id/replay",
+  authMiddleware,
+  async (req, res, next) => {
+    try {
+      const request_id = req.params.request_id;
+      const user_id = req.user.id;
+
+      const sql = `
+            SELECT 
+                webhook_requests.*,
+                webhook_endpoints.endpoint_key
+            FROM webhook_requests
+            JOIN webhook_endpoints
+            ON webhook_requests.endpoint_id = webhook_endpoints.id
+            WHERE webhook_requests.id = ?
+            AND webhook_endpoints.user_id = ?
+        `;
+
+      const [request] = await db.query(sql, [request_id, user_id]);
+
+      if (request.length === 0) {
+        return res.status(404).json({
+          message: "Request not found",
+        });
+      }
+
+      const originalRequest = request[0];
+
+      const replayUrl = `http://localhost:3000/webhook/${originalRequest.endpoint_key}`;
+
+      const replayBody =
+        typeof originalRequest.body === "string"
+          ? JSON.parse(originalRequest.body)
+          : originalRequest.body;
+
+      const replayResponse = await axios({
+        method: originalRequest.method,
+        url: replayUrl,
+        data: replayBody,
+        headers: {
+          "Content-Type": "application/json",
+          "X-Replayed-From": request_id,
+        },
+      });
+
+      res.status(200).json({
+        message: "Request replayed successfully",
+        original_request_id: request_id,
+        replay_status: replayResponse.status,
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 // ----------delete user's endpoint-------------------
 router.delete(
@@ -254,18 +315,24 @@ router.all("/:endpoint_key", async (req, res, next) => {
     }
 
     const endpoint_id = endpoint[0].id;
+    const replayed_from = req.headers["x-replayed-from"] || null;
 
     // Store incoming request
-    const insertsql = `
-            INSERT INTO webhook_requests
-            (endpoint_id, method, headers, body)
-            VALUES (?, ?, ?, ?)`;
+    // const insertsql = `
+    //         INSERT INTO webhook_requests
+    //         (endpoint_id, method, headers, body)
+    //         VALUES (?, ?, ?, ?)`;
+
+    const insertsql = `INSERT INTO webhook_requests 
+                      (endpoint_id, method, headers, body, replayed_from) 
+                      VALUES (?, ?, ?, ?, ?)`;
 
     await db.query(insertsql, [
       endpoint_id,
       req.method,
       JSON.stringify(req.headers),
       JSON.stringify(req.body ?? {}),
+      replayed_from
     ]);
 
     res.status(200).json({

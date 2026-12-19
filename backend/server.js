@@ -28,7 +28,7 @@ app.get("/health",(req, res)=>{
 app.use((err,req,res,next)=>{
     console.log(err);
     
-    res.status(err.status|| 500).json({
+    res.status(err.statusCode|| 500).json({
         message:err.message||"Internal Server Error",
     });
 });
