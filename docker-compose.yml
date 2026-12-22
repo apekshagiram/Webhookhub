@@ -1,0 +1,56 @@
+services:
+  mysql:
+    image: mysql:8.0.46
+    container_name: webhookhub-mysql
+    restart: always
+
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: webhookhub
+
+    ports:
+      - "3307:3306"
+
+    volumes:
+      - mysql_data:/var/lib/mysql
+    
+  backend:
+    build: ./backend
+    container_name: webhookhub-backend
+    restart: always
+
+    ports:
+      - "3000:3000"
+    
+    env_file:
+      - ./backend/.env
+
+    environment:
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASSWORD: rootpassword
+      DB_NAME: webhookhub
+      DB_PORT: 3306
+      PORT: 3000
+
+    depends_on:
+      - mysql
+
+  frontend:
+    build: ./frontend
+    container_name: webhookhub-frontend
+    restart: always
+
+    ports:
+      - "3001:3000"
+
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3000
+
+    depends_on:
+      - backend
+
+volumes:
+  mysql_data:
+
+ 

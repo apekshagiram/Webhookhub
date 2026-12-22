@@ -194,7 +194,11 @@ router.post(
 
       const originalRequest = request[0];
 
-      const replayUrl = `http://localhost:3000/webhook/${originalRequest.endpoint_key}`;
+      const BASE_URL = process.env.BASE_URL || "http://localhost:3000";
+
+      const replayUrl = `${BASE_URL}/webhook/${originalRequest.endpoint_key}`;
+
+      //const replayUrl = `http://localhost:3000/webhook/${originalRequest.endpoint_key}`;
 
       const replayBody =
         typeof originalRequest.body === "string"
@@ -332,7 +336,7 @@ router.all("/:endpoint_key", async (req, res, next) => {
       req.method,
       JSON.stringify(req.headers),
       JSON.stringify(req.body ?? {}),
-      replayed_from
+      replayed_from,
     ]);
 
     res.status(200).json({
