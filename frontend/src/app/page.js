@@ -4,11 +4,26 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 export default function Home() {
+  console.log("WEBHOOKHUB FRONTEND LOADED");
   const [message, setMessage] = useState("Not connected yet");
   const [endpoints, setEndpoints] = useState([]);
   const [newWebhook, setNewWebhook] = useState("");
   const [requests, setRequests] = useState([]);
   const [selectedRequest, setSelectedRequest] = useState(null);
+  const safeHeaders = selectedRequest?.headers
+    ? Object.fromEntries(
+        Object.entries(selectedRequest.headers).filter(
+          ([key]) =>
+            !["authorization", "cookie", "x-api-key","host","connection","content-length","accept-encoding",].includes(
+              key.toLowerCase(),
+            ),
+        ),
+      )
+    : {};
+
+  console.log("SAFE HEADERS:", safeHeaders);
+
+
   const [steps, setSteps] = useState([]);
   const router = useRouter();
   const checkLogin = () => {
@@ -345,7 +360,7 @@ export default function Home() {
               <p>Received At: {selectedRequest.received_at}</p>
 
               <h4 className="mt-3 font-semibold">Headers:</h4>
-              <pre>{JSON.stringify(selectedRequest.headers, null, 2)}</pre>
+              <pre>{JSON.stringify(safeHeaders, null, 2)}</pre>
 
               <h4 className="mt-3 font-semibold">Body:</h4>
               <pre>{JSON.stringify(selectedRequest.body, null, 2)}</pre>

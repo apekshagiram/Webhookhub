@@ -72,6 +72,16 @@ router.get("/requests/:endpoint_id", authMiddleware, async (req, res, next) => {
     AND webhook_endpoints.user_id = ? 
     ORDER BY webhook_requests.received_at DESC`;
 
+    const [endpoint] = await db.query(
+      "SELECT id FROM webhook_endpoints WHERE id = ? AND user_id = ?",
+      [endpoint_id, user_id],
+    );
+
+    if (endpoint.length === 0) {
+      return res.status(404).json({
+        message: "Webhook endpoint not found",
+      });
+    }
     // const sql = `SELECT wr.* FROM webhook_requests wr
     // JOIN webhook_endpoints we
     // ON wr.endpoint_id = we.id
@@ -117,11 +127,25 @@ router.get("/request/:request_id", authMiddleware, async (req, res, next) => {
 
     const request = requests[0];
 
+    const headers =
+      typeof request.headers === "string"
+        ? JSON.parse(request.headers)
+        : request.headers || {};
+
+    const safeHeaders = Object.fromEntries(
+      Object.entries(headers).filter(
+        ([key]) =>
+          !["authorization", "cookie", "x-api-key"].includes(key.toLowerCase()),
+      ),
+    );
+
     request.body = JSON.parse(request.body);
 
     res.status(200).json({
       message: "Request details fetched successfully",
-      request: request,
+      request:{ ...request,
+        headers: safeHeaders,
+      },
     });
     // res.status(200).json({
     //   message: "Request details fetched successfully",
@@ -165,6 +189,7 @@ router.get(
   },
 );
 
+//--------Hepls to replay the user's request-----------
 router.post(
   "/request/:request_id/replay",
   authMiddleware,
@@ -205,13 +230,28 @@ router.post(
           ? JSON.parse(originalRequest.body)
           : originalRequest.body;
 
+      const replayHeaders =
+        typeof originalRequest.headers === "string"
+          ? JSON.parse(originalRequest.headers)
+          : originalRequest.headers || {};
+
+      delete replayHeaders.host;
+      delete replayHeaders.connection;
+      delete replayHeaders["content-length"];
+      delete replayHeaders["accept-encoding"];
+      delete replayHeaders.authorization;
+      delete replayHeaders.cookie;
+      console.log("HEADERS BEFORE REPLAY:", replayHeaders);
+
       const replayResponse = await axios({
         method: originalRequest.method,
         url: replayUrl,
         data: replayBody,
         headers: {
-          "Content-Type": "application/json",
+          ...replayHeaders,
           "X-Replayed-From": request_id,
+          // "Content-Type": "application/json",
+          // "X-Replayed-From": request_id,
         },
       });
 
@@ -331,13 +371,58 @@ router.all("/:endpoint_key", async (req, res, next) => {
                       (endpoint_id, method, headers, body, replayed_from) 
                       VALUES (?, ?, ?, ?, ?)`;
 
-    await db.query(insertsql, [
+    const [result] = await db.query(insertsql, [
       endpoint_id,
       req.method,
       JSON.stringify(req.headers),
       JSON.stringify(req.body ?? {}),
       replayed_from,
     ]);
+
+    const request_id = result.insertId;
+
+    // const steps = [
+    //   "Request received",
+    //   "Payload stored",
+    //   "Processing started",
+    //   "Processing completed"
+    // ];
+
+    // for (const step_name of steps) {
+    //   await db.query(
+    //     `INSERT INTO webhook_request_steps
+    //     (request_id, step_name, status)
+    //     VALUES (?, ?, ?)`,
+    //     [request_id, step_name, "Completed"]
+    //   );
+    // }
+
+    const steps = [
+      "Request received",
+      "Payload stored",
+      "Processing started",
+      "Processing completed",
+    ];
+
+    for (const step_name of steps) {
+      try {
+        await db.query(
+          `INSERT INTO webhook_request_steps
+      (request_id, step_name, status)
+      VALUES (?, ?, ?)`,
+          [request_id, step_name, "Completed"],
+        );
+      } catch (err) {
+        await db.query(
+          `INSERT INTO webhook_request_steps
+      (request_id, step_name, status)
+      VALUES (?, ?, ?)`,
+          [request_id, step_name, "Failed"],
+        );
+
+        break;
+      }
+    }
 
     res.status(200).json({
       message: "Webhook request received successfully",

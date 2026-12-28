@@ -1,4 +1,5 @@
-name: WebhookHub Docker Build
+
+name: WebhookHub CI/CD
 
 on:
   push:
@@ -35,3 +36,61 @@ jobs:
 
       - name: Build Frontend Docker Image
         run: docker build -t webhookhub-frontend ./frontend
+
+      - name: Login to Docker Hub
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push Backend Image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker tag webhookhub-backend ${{ secrets.DOCKERHUB_USERNAME }}/webhookhub-backend:latest
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/webhookhub-backend:latest
+
+      - name: Push Frontend Image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker tag webhookhub-frontend ${{ secrets.DOCKERHUB_USERNAME }}/webhookhub-frontend:latest
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/webhookhub-frontend:latest
+
+
+# name: WebhookHub Docker Build
+
+# on:
+#   push:
+#     branches:
+#       - "**"
+
+#   pull_request:
+#     branches:
+#       - "**"
+
+# jobs:
+#   docker-build:
+#     runs-on: ubuntu-latest
+
+#     steps:
+#       - name: Checkout repository
+#         uses: actions/checkout@v4
+
+#       - name: Setup Node.js
+#         uses: actions/setup-node@v4
+#         with:
+#           node-version: 22
+
+#       - name: Install Backend Dependencies
+#         working-directory: ./backend
+#         run: npm ci
+
+#       - name: Run Backend Tests
+#         working-directory: ./backend
+#         run: npm test
+
+#       - name: Build Backend Docker Image
+#         run: docker build -t webhookhub-backend ./backend
+
+#       - name: Build Frontend Docker Image
+#         run: docker build -t webhookhub-frontend ./frontend

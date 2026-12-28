@@ -24,7 +24,7 @@ router.post(
       const errors = validationResult(req);
 
       if (!errors.isEmpty()) {
-        res.status(400).json({ errors: errors.array() });
+        return res.status(400).json({ errors: errors.array() });
       }
 
       const { name, email, password } = req.body;
@@ -34,7 +34,7 @@ router.post(
       const [user] = await db.query(checksql, [email]);
 
       if (user.length > 0) {
-        res.status(400).json({
+        return res.status(400).json({
           message: "this email already exist",
         });
         return next(err);
@@ -86,17 +86,23 @@ router.post(
       }
       const ismatch = await bcrypt.compare(password, user[0].password_hash); //
 
-      const token = jwt.sign(
-    { id: user[0].id },
-    process.env.JWT_SECRET_KEY,
-    { expiresIn: "1d" }
-);
+//       const token = jwt.sign(
+//     { id: user[0].id },
+//     process.env.JWT_SECRET_KEY,
+//     { expiresIn: "1d" }
+// );
 
       if (ismatch == false) {
         const error = new Error("Invalid Credentials");
         error.statusCode = 401;
         return next(error);
       } 
+
+        const token = jwt.sign(
+    { id: user[0].id },
+    process.env.JWT_SECRET_KEY,
+    { expiresIn: "1d" }
+);
 
 
         res.status(200).json({

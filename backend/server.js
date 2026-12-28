@@ -8,8 +8,8 @@ import app from "./app.js";
 //console.log("PORT:", process.env.PORT);
 //-----------------------------------------
 
-// import authRouter from "./routes/auth.js";
-// import webhookRoutes from "./routes/webhookRoutes.js";
+ import authRouter from "./routes/auth.js";
+ import webhookRoutes from "./routes/webhookRoutes.js";
 // import cors from "cors";
 
 // const app=express();
