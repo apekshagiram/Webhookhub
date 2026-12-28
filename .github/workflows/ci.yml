@@ -12,7 +12,7 @@ on:
 
 jobs:
   ci:
-    name: Run Tests and Build Docker Images
+    name: Run Tests and Build Docker Images (CI)
     runs-on: ubuntu-latest
 
     steps:

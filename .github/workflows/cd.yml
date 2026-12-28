@@ -11,7 +11,7 @@ on:
 
 jobs:
   publish:
-    name: Publish Docker Images
+    name: Publish Docker Images (CD)
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
 
@@ -21,18 +21,18 @@ jobs:
         with:
           ref: main
 
-      - name: Login to Docker Hub
+      - name: Login to Docker Hub (CD)
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Build and Push Backend Image
+      - name: Build and Push Backend Image (CD)
         run: |
           docker build -t ${{ secrets.DOCKERHUB_USERNAME }}/webhookhub-backend:latest ./backend
           docker push ${{ secrets.DOCKERHUB_USERNAME }}/webhookhub-backend:latest
 
-      - name: Build and Push Frontend Image
+      - name: Build and Push Frontend Image (CD)
         run: |
           docker build -t ${{ secrets.DOCKERHUB_USERNAME }}/webhookhub-frontend:latest ./frontend
           docker push ${{ secrets.DOCKERHUB_USERNAME }}/webhookhub-frontend:latest
