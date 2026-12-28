@@ -11,7 +11,7 @@ on:
 
 jobs:
   publish:
-    name: CD Publish Docker Images 
+    name: Publish Docker Images 
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
 
