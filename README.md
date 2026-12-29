@@ -82,6 +82,7 @@ Create a `.env` file in the project root:
 
 ```env
 MYSQL_ROOT_PASSWORD=your_mysql_password
+```
 
 Also create backend/.env with the required backend configuration, including the JWT secret.
 
