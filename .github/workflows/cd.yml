@@ -12,10 +12,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: CD - Checkout Repository
         uses: actions/checkout@v4
-        with:
-          ref: main
         
       - name: CD - Setup Node.js
         uses: actions/setup-node@v4
